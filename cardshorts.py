@@ -357,7 +357,7 @@ def ts(t):
 CORRECOES = {"garanda": "garanta", "enema": "inema"}
 
 
-def legenda_ass(voz, tmp, correcoes, cor="#D23B2E", margem=260):
+def legenda_ass(voz, tmp, correcoes, cor="#D23B2E", margem=260, texto=None):
     bgr = "&H" + cor[5:7] + cor[3:5] + cor[1:3] + "&"
     palavras = transcrever(voz, tmp / "leg", palavras=True)
     fix = {**CORRECOES, **{k.lower(): v for k, v in (correcoes or {}).items()}}
@@ -371,6 +371,20 @@ def legenda_ass(voz, tmp, correcoes, cor="#D23B2E", margem=260):
             junt[-1] = dict(junt[-1], word=junt[-1]["word"].rstrip() + w["word"].strip(), end=w["end"])
         else:
             junt.append(w)
+    if texto:  # a grafia vem do roteiro; o Whisper só dá o tempo (trechos de mesmo tamanho)
+        import difflib
+        ref = texto.split()
+        nz = lambda x: re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", x.lower()).encode("ascii", "ignore").decode())
+        sm = difflib.SequenceMatcher(None, [nz(w["word"]) for w in junt], [nz(x) for x in ref], autojunk=False)
+        trocas = 0
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag in ("equal", "replace") and i2 - i1 == j2 - j1:
+                for k in range(i2 - i1):
+                    if tag == "replace":
+                        trocas += 1
+                    junt[i1 + k] = dict(junt[i1 + k], word=" " + ref[j1 + k])
+        if trocas:
+            log(f"legenda: {trocas} palavra(s) ouvidas diferente trocadas pela grafia do roteiro")
     blocos, atual = [], []  # até 3 palavras, sem atravessar fim de frase
     for w in junt:
         atual.append(w)
@@ -438,7 +452,7 @@ def montar(r):
     vf = ["-c:v", "copy"]
     if r["legenda"]:
         log("legenda palavra a palavra…")
-        ass = legenda_ass(voz, tmp, r.get("correcoes"), r.get("cor_legenda", "#D23B2E"), int(r.get("legenda_margem", 260)))
+        ass = legenda_ass(voz, tmp, r.get("correcoes"), r.get("cor_legenda", "#D23B2E"), int(r.get("legenda_margem", 260)), " ".join(c["fala"] for c in r["cenas"]) if r.get("legenda_do_roteiro") else None)
         vf = ["-vf", f"ass={ass}", "-c:v", "libx264", "-preset", "medium", "-crf", "19"]
     musica = r["musica"]
     if musica:
