@@ -357,7 +357,7 @@ def ts(t):
 CORRECOES = {"garanda": "garanta", "enema": "inema"}
 
 
-def legenda_ass(voz, tmp, correcoes, cor="#D23B2E"):
+def legenda_ass(voz, tmp, correcoes, cor="#D23B2E", margem=260):
     bgr = "&H" + cor[5:7] + cor[3:5] + cor[1:3] + "&"
     palavras = transcrever(voz, tmp / "leg", palavras=True)
     fix = {**CORRECOES, **{k.lower(): v for k, v in (correcoes or {}).items()}}
@@ -389,7 +389,7 @@ def legenda_ass(voz, tmp, correcoes, cor="#D23B2E"):
     (tmp / "legenda.txt").write_text(" | ".join(" ".join(x["word"].strip() for x in b) for b in blocos))
     cab = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\n"
            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-           "Style: W,Inter,74,&H00E7EFF3,&H00E7EFF3,&H00000000,&HB0000000,1,0,0,0,100,100,1,0,3,18,0,2,60,60,260,1\n\n"
+           "Style: W,Inter,74,&H00E7EFF3,&H00E7EFF3,&H00000000,&HB0000000,1,0,0,0,100,100,1,0,3,18,0,2,60,60," + str(margem) + ",1\n\n"
            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     ass = tmp / "leg.ass"
     ass.write_text(cab + "\n".join(ev) + "\n")
@@ -438,7 +438,7 @@ def montar(r):
     vf = ["-c:v", "copy"]
     if r["legenda"]:
         log("legenda palavra a palavra…")
-        ass = legenda_ass(voz, tmp, r.get("correcoes"), r.get("cor_legenda", "#D23B2E"))
+        ass = legenda_ass(voz, tmp, r.get("correcoes"), r.get("cor_legenda", "#D23B2E"), int(r.get("legenda_margem", 260)))
         vf = ["-vf", f"ass={ass}", "-c:v", "libx264", "-preset", "medium", "-crf", "19"]
     musica = r["musica"]
     if musica:
