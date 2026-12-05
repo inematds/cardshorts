@@ -394,9 +394,11 @@ def legenda_ass(voz, tmp, correcoes, cor="#D23B2E", margem=260, texto=None):
     if atual:
         blocos.append(atual)
     ev = []
-    for b in blocos:
+    for bi, b in enumerate(blocos):
         for j, w in enumerate(b):
             fim = b[j + 1]["start"] if j + 1 < len(b) else w["end"]
+            if j + 1 == len(b) and bi + 1 < len(blocos) and blocos[bi + 1][0]["start"] - fim < 2.5:
+                fim = blocos[bi + 1][0]["start"]  # pausa curta: a legenda fica até a próxima
             txt = " ".join(("{\\c" + bgr + "}" + x["word"].strip().upper() + "{\\c&HE7EFF3&}") if k == j else x["word"].strip().upper()
                            for k, x in enumerate(b))
             ev.append(f"Dialogue: 0,{ts(w['start'])},{ts(max(fim, w['start'] + 0.08))},W,,0,0,0,,{txt}")
