@@ -357,7 +357,8 @@ def ts(t):
 CORRECOES = {"garanda": "garanta", "enema": "inema"}
 
 
-def legenda_ass(voz, tmp, correcoes):
+def legenda_ass(voz, tmp, correcoes, cor="#D23B2E"):
+    bgr = "&H" + cor[5:7] + cor[3:5] + cor[1:3] + "&"
     palavras = transcrever(voz, tmp / "leg", palavras=True)
     fix = {**CORRECOES, **{k.lower(): v for k, v in (correcoes or {}).items()}}
     for w in palavras:
@@ -382,7 +383,7 @@ def legenda_ass(voz, tmp, correcoes):
     for b in blocos:
         for j, w in enumerate(b):
             fim = b[j + 1]["start"] if j + 1 < len(b) else w["end"]
-            txt = " ".join(("{\\c&H2E3BD2&}" + x["word"].strip().upper() + "{\\c&HE7EFF3&}") if k == j else x["word"].strip().upper()
+            txt = " ".join(("{\\c" + bgr + "}" + x["word"].strip().upper() + "{\\c&HE7EFF3&}") if k == j else x["word"].strip().upper()
                            for k, x in enumerate(b))
             ev.append(f"Dialogue: 0,{ts(w['start'])},{ts(max(fim, w['start'] + 0.08))},W,,0,0,0,,{txt}")
     (tmp / "legenda.txt").write_text(" | ".join(" ".join(x["word"].strip() for x in b) for b in blocos))
@@ -437,7 +438,7 @@ def montar(r):
     vf = ["-c:v", "copy"]
     if r["legenda"]:
         log("legenda palavra a palavra…")
-        ass = legenda_ass(voz, tmp, r.get("correcoes"))
+        ass = legenda_ass(voz, tmp, r.get("correcoes"), r.get("cor_legenda", "#D23B2E"))
         vf = ["-vf", f"ass={ass}", "-c:v", "libx264", "-preset", "medium", "-crf", "19"]
     musica = r["musica"]
     if musica:
