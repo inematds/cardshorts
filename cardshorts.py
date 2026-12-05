@@ -186,9 +186,11 @@ def transcrever(wav, pasta, palavras=False):
     return [w for s in segs for w in s.get("words", [])] if palavras else segs
 
 
-def conferir_e_cortar(wav, texto, pasta):
+def conferir_e_cortar(wav, texto, pasta, correcoes=None):
     """Confere a fala pela transcrição e corta o balbucio que o Chatterbox às vezes solta no fim.
+    As correcoes do roteiro (ex.: "cloud" → "Claude") valem também aqui: erro de ouvido do Whisper não reprova a voz.
     Devolve (semelhança 0–1, texto ouvido)."""
+    fix = {" ".join(norm(k)): v for k, v in {**CORRECOES, **(correcoes or {})}.items()}
     palavras = transcrever(wav, pasta, palavras=True)
     ouvido = " ".join(w["word"].strip() for w in palavras)
     esperado = norm(texto)
@@ -202,7 +204,7 @@ def conferir_e_cortar(wav, texto, pasta):
         sh("ffmpeg", "-y", "-loglevel", "error", "-i", bruto, "-t", f"{fim:.2f}", "-af", f"afade=t=out:st={fim - 0.08:.2f}:d=0.08", wav)
         palavras = [w for w in palavras if w["start"] < fim]
         ouvido = " ".join(w["word"].strip() for w in palavras)
-    sem = difflib.SequenceMatcher(None, esperado, norm(ouvido)).ratio()
+    sem = difflib.SequenceMatcher(None, esperado, [t for w in norm(ouvido) for t in norm(fix.get(w, w))]).ratio()
     return sem, ouvido
 
 
@@ -235,7 +237,7 @@ def gerar_voz(r):
                 continue
             cand = pasta / f"{chave}.cand.wav"
             shutil.move(g, cand)
-            sem, ouvido = conferir_e_cortar(cand, c["fala"], tmp / "conf")
+            sem, ouvido = conferir_e_cortar(cand, c["fala"], tmp / "conf", r.get("correcoes"))
             log(f"  ouvido ({sem:.0%}): {ouvido}")
             if sem >= 0.85:
                 shutil.move(cand, dst)
