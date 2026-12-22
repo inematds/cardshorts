@@ -142,12 +142,14 @@ def _motor_transcricao():
     return v or next((l.split("=", 1)[1].strip() for l in linhas if l.startswith("INEMA_TRANSCRICAO_MOTOR=")), "") or "whisper-local"
 
 
-def _so_local(base):
+def _so_local(base, certeza=False):
     """A porta do residente pode estar com um serviço externo (Groq). Fora da caixa Docker, onde isso é o combinado, recusa:
     a Groq só entra quando INEMA_TRANSCRICAO_* diz (Nei, 22/12/2026)."""
     try:
         modelo = json.loads(urllib.request.urlopen(base + "/saude", timeout=5).read()).get("modelo", "")
     except Exception:
+        if certeza:   # antes de mandar o áudio: sem saber quem responde, não manda
+            raise RuntimeError("não deu para confirmar quem responde na porta do Whisper residente")
         return   # ninguém na porta: segue e sobe o Whisper local
     if "groq" in str(modelo).lower() and not os.path.exists("/usr/local/bin/inema-whisper-groq"):
         raise RuntimeError(f"a porta responde por um serviço externo ({modelo}) e o motor definido é o local")
@@ -181,6 +183,7 @@ def _whisper_residente(w16, palavras):
                         time.sleep(2)
                         if no_ar():
                             break
+        _so_local(base, certeza=True)
         req = urllib.request.Request(base + "/transcrever", headers={"Content-Type": "application/json"},
                                      data=json.dumps({"audio": str(Path(w16).resolve()), "lang": os.environ.get("CS_LANG", "pt"),
                                                       "words": palavras}).encode())
