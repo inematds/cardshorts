@@ -139,7 +139,7 @@ def _motor_transcricao():
         linhas = [] if v else (Path.home() / ".config/inema/modelos.env").read_text().splitlines()
     except OSError:
         linhas = []
-    return v or next((l.split("=", 1)[1].strip() for l in linhas if l.startswith("INEMA_TRANSCRICAO_MOTOR=")), "") or "whisper-local"
+    return v or next((l.split("=", 1)[1].strip() for l in reversed(linhas) if l.startswith("INEMA_TRANSCRICAO_MOTOR=")), "") or "whisper-local"
 
 
 def _so_local(base, certeza=False):
