@@ -132,11 +132,21 @@ def carregar(arq):
 WHISPER_PORTA = int(os.environ.get("CS_WHISPER_PORTA", "7871"))
 
 
+def _motor_transcricao():
+    """INEMA_TRANSCRICAO_MOTOR (ambiente ou modelos.env): quem transcreve (Nei, 22/12/2026)."""
+    v = os.environ.get("INEMA_TRANSCRICAO_MOTOR", "")
+    try:
+        linhas = [] if v else (Path.home() / ".config/inema/modelos.env").read_text().splitlines()
+    except OSError:
+        linhas = []
+    return v or next((l.split("=", 1)[1].strip() for l in linhas if l.startswith("INEMA_TRANSCRICAO_MOTOR=")), "") or "whisper-local"
+
+
 def _whisper_residente(w16, palavras):
     """Whisper que carrega o modelo UMA vez (inemavox/whisper_daemon.py, 15/10/2026): sobe o daemon se não
     estiver no ar e transcreve por ele. Devolve os segmentos, ou None para cair no caminho antigo."""
-    if os.environ.get("CS_WHISPER_RESIDENTE", "1") == "0":
-        return None
+    if os.environ.get("CS_WHISPER_RESIDENTE", "1") == "0" or _motor_transcricao() != "whisper-local":
+        return None   # outro motor: quem decide é o transcrever_v1.py, pela variável central
     base = f"http://127.0.0.1:{WHISPER_PORTA}"
 
     def no_ar():
@@ -176,7 +186,7 @@ def transcrever(wav, pasta, palavras=False):
     segs = _whisper_residente(w16, palavras)
     if segs is not None:
         return [w for s in segs for w in s.get("words", [])] if palavras else segs
-    cmd =["python3", "transcrever_v1.py", "--in", w16, "--outdir", pasta / "t", "--whisper-model", "large-v3",
+    cmd =["python3", "transcrever_v1.py", "--in", w16, "--outdir", pasta / "t",
            "--src", os.environ.get("CS_LANG", "pt")]  # CS_LANG=es: reel traduzido (REA ES, 13/10/2026)
     if palavras:
         cmd.append("--words")
