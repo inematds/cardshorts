@@ -142,6 +142,17 @@ def _motor_transcricao():
     return v or next((l.split("=", 1)[1].strip() for l in linhas if l.startswith("INEMA_TRANSCRICAO_MOTOR=")), "") or "whisper-local"
 
 
+def _so_local(base):
+    """A porta do residente pode estar com um serviço externo (Groq). Fora da caixa Docker, onde isso é o combinado, recusa:
+    a Groq só entra quando INEMA_TRANSCRICAO_* diz (Nei, 22/12/2026)."""
+    try:
+        modelo = json.loads(urllib.request.urlopen(base + "/saude", timeout=5).read()).get("modelo", "")
+    except Exception:
+        return   # ninguém na porta: segue e sobe o Whisper local
+    if "groq" in str(modelo).lower() and not os.path.exists("/usr/local/bin/inema-whisper-groq"):
+        raise RuntimeError(f"a porta responde por um serviço externo ({modelo}) e o motor definido é o local")
+
+
 def _whisper_residente(w16, palavras):
     """Whisper que carrega o modelo UMA vez (inemavox/whisper_daemon.py, 15/10/2026): sobe o daemon se não
     estiver no ar e transcreve por ele. Devolve os segmentos, ou None para cair no caminho antigo."""
@@ -156,6 +167,7 @@ def _whisper_residente(w16, palavras):
             return False
 
     try:
+        _so_local(base)
         if not no_ar():
             import fcntl
             with open(HOME / ".cache/whisper_daemon.lock", "w") as lk:  # só um processo sobe o daemon
